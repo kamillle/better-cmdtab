@@ -96,6 +96,14 @@ final class KeyboardEventHandler {
                 }
                 return nil // consume event
             }
+            // Arrow keys while switcher is active (left=123, right=124, up=126, down=125)
+            if isSwitcherActive && (keyCode == 123 || keyCode == 124 || keyCode == 125 || keyCode == 126) {
+                let forward = keyCode == 124 || keyCode == 125 // right/down = forward
+                DispatchQueue.main.async { [weak self] in
+                    self?.delegate?.onTabPressed(shift: !forward)
+                }
+                return nil
+            }
             // Escape key (keyCode 53)
             if keyCode == 53 && isSwitcherActive {
                 isSwitcherActive = false

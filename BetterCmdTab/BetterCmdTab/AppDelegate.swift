@@ -146,6 +146,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleMenuBarIcon() {
         if shouldShowMenuBarIcon {
+            let alert = NSAlert()
+            alert.messageText = "メニューバーアイコンを非表示にしますか？"
+            alert.informativeText = "再表示するには、BetterCmdTab.app をもう一度起動してください。"
+            alert.addButton(withTitle: "非表示にする")
+            alert.addButton(withTitle: "キャンセル")
+            alert.alertStyle = .informational
+
+            let response = alert.runModal()
+            guard response == .alertFirstButtonReturn else { return }
+
             shouldShowMenuBarIcon = false
             showInMenuBarItem.state = .off
             // Hide after a short delay so the menu closes cleanly
