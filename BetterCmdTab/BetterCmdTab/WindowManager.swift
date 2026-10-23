@@ -35,7 +35,10 @@ final class WindowManager {
         }
 
         // Step 3: Group by PID and get AX windows
-        let uniquePIDs = Set(cgWindows.map { $0.pid })
+        // Only regular apps (excludes helper processes like "LINE Audio Service")
+        let uniquePIDs = Set(cgWindows.map { $0.pid }).filter {
+            NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular
+        }
         var axWindowsByID: [CGWindowID: AXUIElement] = [:]
         var titlesByID: [CGWindowID: String] = [:]
 
@@ -49,6 +52,13 @@ final class WindowManager {
             for axWindow in axWindows {
                 var cgID: CGWindowID = 0
                 if Self._AXUIElementGetWindow(axWindow, &cgID) == .success && cgID != 0 {
+                    // Skip auxiliary windows such as Chrome's find bar
+                    var subroleRef: CFTypeRef?
+                    guard AXUIElementCopyAttributeValue(axWindow, kAXSubroleAttribute as CFString, &subroleRef) == .success,
+                          let subrole = subroleRef as? String,
+                          subrole == kAXStandardWindowSubrole || subrole == kAXDialogSubrole
+                    else { continue }
+
                     axWindowsByID[cgID] = axWindow
 
                     var titleRef: CFTypeRef?
@@ -63,6 +73,8 @@ final class WindowManager {
         // Step 4: Build WindowInfo list in z-order
         var results: [WindowInfo] = []
         for cg in cgWindows {
+            // Drop windows that have no standard AX window counterpart
+            guard let axWindow = axWindowsByID[cg.windowID] else { continue }
             let app = NSRunningApplication(processIdentifier: cg.pid)
             let icon = app?.icon ?? NSWorkspace.shared.icon(for: .init(filenameExtension: "app")!)
 
@@ -72,7 +84,7 @@ final class WindowManager {
                 appName: cg.appName,
                 windowTitle: titlesByID[cg.windowID] ?? "",
                 appIcon: icon,
-                axWindow: axWindowsByID[cg.windowID]
+                axWindow: axWindow
             )
             results.append(info)
         }
